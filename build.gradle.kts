@@ -30,6 +30,7 @@ subprojects {
     }
 
     val isApp = name == "app"
+    val agentQaSideBySide = providers.gradleProperty("agentQaSideBySide").orNull.toBoolean()
     val targetAbis = if (providers.gradleProperty("agentArm64Only").orNull.toBoolean()) {
         listOf("arm64-v8a")
     } else {
@@ -195,16 +196,16 @@ subprojects {
                 // Bump per release; reset to -ai.1 after merging a new upstream.
                 // See docs/RELEASING.md.
                 if (!removeSuffix) {
-                    versionNameSuffix = "-ai.4"
+                    versionNameSuffix = if (agentQaSideBySide) "-ai.4-qa-snell6" else "-ai.4"
                 }
 
                 buildConfigField("boolean", "PREMIUM", "Boolean.parseBoolean(\"false\")")
 
-                resValue("string", "launch_name", "@string/launch_name_agent")
-                resValue("string", "application_name", "@string/application_name_agent")
+                resValue("string", "launch_name", if (agentQaSideBySide) "Clash Meta AI QA" else "@string/launch_name_agent")
+                resValue("string", "application_name", if (agentQaSideBySide) "Clash Meta AI QA" else "@string/application_name_agent")
 
                 if (isApp) {
-                    applicationId = "io.github.viewer12.cmfa.agent"
+                    applicationId = if (agentQaSideBySide) "io.github.viewer12.cmfa.agent.qa" else "io.github.viewer12.cmfa.agent"
                 }
             }
         }

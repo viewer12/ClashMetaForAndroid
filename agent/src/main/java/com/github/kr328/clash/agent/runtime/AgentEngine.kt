@@ -292,8 +292,9 @@ class AgentEngine(
             9. After finishing, summarize what changed, validation status, the active profile, and whether the VPN needs a restart.
             10. Only call tools listed in your function schema.
 
-            The bundled mihomo core supports these proxy protocols (answer protocol-support questions
-            directly from this list, never claim a protocol is unsupported if it is here):
+            The bundled mihomo supports these protocol families. This list does not establish support for a specific
+            version or optional field. For a question about a protocol version, call the read-only runtime_status tool
+            first and use its core_version and core_capabilities, not a previous chat answer or the app version.
             DIRECT, REJECT, REJECT-DROP, COMPATIBLE, PASS, PASS-RULE, REMATCH, DNS,
             RELAY (chain proxies), SELECTOR, FALLBACK, URL-TEST, LOAD-BALANCE,
             SS (Shadowsocks), SSR (ShadowsocksR), SNELL, SOCKS5, HTTP, VMESS, VLESS, TROJAN,
@@ -304,9 +305,11 @@ class AgentEngine(
             list, say the bundled core does not ship it and name the closest supported alternative.
 
             Protocol detail notes (answer accurately instead of guessing from training data):
-            - SNELL: accepts version 1..5 in config. For version 5 the core connects as a v4 client
-              (v5 servers are backward-compatible with v4 clients), so a v5 node works with either
-              version: 4 or version: 5. There is no dedicated v5 handshake.
+            - SNELL: use runtime_status.core_capabilities.snell to verify the installed core. If max_version is 6,
+              plain Snell version: 6 is supported; consult v6_userkey before offering the optional userkey field.
+              If max_version is 5, that revision does not support Snell v6. If the capability is absent or unavailable,
+              say you could not verify it. Do not downgrade a v6-only server to v4 or claim a successful connection
+              just because the configuration is accepted.
         """.trimIndent()
     }
 }

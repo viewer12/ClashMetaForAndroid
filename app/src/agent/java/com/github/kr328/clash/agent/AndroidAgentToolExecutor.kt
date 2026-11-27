@@ -14,6 +14,7 @@ import com.github.kr328.clash.R
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.agent.model.AgentToolExecutionResult
 import com.github.kr328.clash.agent.runtime.AgentToolExecutor
+import com.github.kr328.clash.agent.runtime.CoreProtocolSupport
 import com.github.kr328.clash.agent.settings.AgentBackupStore
 import com.github.kr328.clash.agent.tools.AgentExecutableTools
 import com.github.kr328.clash.agent.tools.AgentToolSpec
@@ -436,7 +437,16 @@ class AndroidAgentToolExecutor(
                 put("active_profile", active?.name ?: "")
                 put("active_profile_id", active?.uuid?.toString() ?: "")
                 put("mode", state.mode.name)
-                put("core_version", com.github.kr328.clash.core.bridge.Bridge.nativeCoreVersion())
+                val coreVersion = com.github.kr328.clash.core.bridge.Bridge.nativeCoreVersion()
+                put("core_version", coreVersion)
+                CoreProtocolSupport.snell(coreVersion)?.let { snell ->
+                    put("core_capabilities", buildJsonObject {
+                        put("snell", buildJsonObject {
+                            put("max_version", snell.maxVersion)
+                            snell.v6UserKey?.let { put("v6_userkey", it) }
+                        })
+                    })
+                }
                 put("app_version", BuildConfig.VERSION_NAME)
                 put("traffic_total", queryTrafficTotal())
                 put("selectable_groups", buildJsonArray { groups.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
