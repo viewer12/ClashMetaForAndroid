@@ -5,9 +5,11 @@ package profile
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -39,7 +41,7 @@ func TestTsubasaRawConfig(t *testing.T) {
 }
 
 func TestAndroidTsubasaImport(t *testing.T) {
-	data := []byte(`{"v":1,"name":"Android","servers":["example.com:15300"],"password":"test","obfs":true,"obfsPrefix":"none","fec":true,"paths":4,"wireMtu":1452,"tunMtu":1380,"tunAddr":"10.9.0.2/24"}`)
+	data := []byte(`{"v":1,"name":"Android","servers":["example.com:15300-15303","example.org:15300"],"password":"test","obfs":true,"obfsPrefix":"none","fec":true,"paths":4,"wireMtu":1452,"tunMtu":1380,"tunAddr":"10.9.0.2/24"}`)
 	cfg, err := Parse([]byte("tsubasa://import/v1/" + base64.RawURLEncoding.EncodeToString(data)))
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +78,7 @@ func TestTsubasaProfiles(t *testing.T) {
 		}
 		p.Close()
 	}
-	for _, bad := range []string{"tsubasa://secret@host:99999", "tsubasa://secret@host:80?paths=17", "tsubasa://secret@host:80?via=unsupported", "tsubasa://host:443", "tsubasa://secret@host:80?transport=bad"} {
+	for _, bad := range []string{"tsubasa://secret@host:99999", "tsubasa://secret@host:80?paths=17", "tsubasa://secret@host:80?via=unsupported&transport=tcp", "tsubasa://secret@host:10-100", "tsubasa://secret@host:55-44", "tsubasa://secret@host:42?transport=faketcp", "tsubasa://host:443", "tsubasa://secret@host:80?transport=bad"} {
 		cfg, err := Parse([]byte(bad))
 		if err == nil {
 			_, err = adapter.ParseProxy(cfg.Proxy[0])
@@ -94,8 +96,34 @@ func TestTsubasaInterop(t *testing.T) {
 	if password == "" {
 		t.Skip("requires a local tsubasa-tun server")
 	}
-	addr := netip.MustParseAddr("10.9.0.1")
-	ln, err := net.Listen("tcp", "10.9.0.1:0")
+	t.Run("direct", func(t *testing.T) {
+		testEcho(t, "10.9.0.1", map[string]any{"name": "local", "type": "tsubasa", "server": "127.0.0.1", "port": 15300, "password": password, "obfs": "tls", "paths": 2})
+	})
+	t.Run("multi-server", func(t *testing.T) {
+		data, err := json.Marshal(map[string]any{"v": 1, "name": "Failover", "servers": []string{"127.0.0.1:15299", "127.0.0.1:15300"}, "password": password, "obfs": true, "obfsPrefix": "tls", "fec": true, "paths": 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := Parse([]byte("tsubasa://import/v1/" + base64.RawURLEncoding.EncodeToString(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		testEcho(t, "10.9.0.1", raw.Proxy[0])
+	})
+	if via := os.Getenv("TSUBASA_TEST_VIA"); via != "" {
+		t.Run("relay", func(t *testing.T) {
+			raw, err := Parse([]byte("tsubasa://" + url.User(password).String() + "@127.0.0.1:15314-15316?obfs=tls&paths=2&ip=10.10.0.2%2F24&via=" + url.QueryEscape(via)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			testEcho(t, "10.10.0.1", raw.Proxy[0])
+		})
+	}
+}
+
+func testEcho(t *testing.T, host string, node map[string]any) {
+	addr := netip.MustParseAddr(host)
+	ln, err := net.Listen("tcp", host+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +135,7 @@ func TestTsubasaInterop(t *testing.T) {
 			io.Copy(c, c)
 		}
 	}()
-	udp, err := net.ListenPacket("udp", "10.9.0.1:0")
+	udp, err := net.ListenPacket("udp", host+":0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +147,7 @@ func TestTsubasaInterop(t *testing.T) {
 			udp.WriteTo(buf[:n], from)
 		}
 	}()
-	p, err := adapter.ParseProxy(map[string]any{"name": "local", "type": "tsubasa", "server": "127.0.0.1", "port": 15300, "password": password, "obfs": "tls", "paths": 2})
+	p, err := adapter.ParseProxy(node)
 	if err != nil {
 		t.Fatal(err)
 	}

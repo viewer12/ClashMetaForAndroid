@@ -24,24 +24,25 @@ import (
 
 type TsubasaOption struct {
 	BasicOption
-	Name       string `proxy:"name"`
-	Server     string `proxy:"server"`
-	Port       int    `proxy:"port"`
-	Password   string `proxy:"password"`
-	Transport  string `proxy:"transport,omitempty"`
-	Obfs       string `proxy:"obfs,omitempty"`
-	IP         string `proxy:"ip,omitempty"`
-	SNI        string `proxy:"sni,omitempty"`
-	Look       string `proxy:"look,omitempty"`
-	Paths      int    `proxy:"paths,omitempty"`
-	MTU        int    `proxy:"mtu,omitempty"`
-	TunMTU     int    `proxy:"tun-mtu,omitempty"`
-	FEC        bool   `proxy:"fec,omitempty"`
-	Streams    bool   `proxy:"streams,omitempty"`
-	UDPStreams bool   `proxy:"udp-streams,omitempty"`
-	UDP        bool   `proxy:"udp,omitempty"`
-	Hop        string `proxy:"hop,omitempty"`
-	Via        string `proxy:"via,omitempty"`
+	Name       string   `proxy:"name"`
+	Server     string   `proxy:"server"`
+	Servers    []string `proxy:"servers,omitempty"`
+	Port       int      `proxy:"port"`
+	Password   string   `proxy:"password"`
+	Transport  string   `proxy:"transport,omitempty"`
+	Obfs       string   `proxy:"obfs,omitempty"`
+	IP         string   `proxy:"ip,omitempty"`
+	SNI        string   `proxy:"sni,omitempty"`
+	Look       string   `proxy:"look,omitempty"`
+	Paths      int      `proxy:"paths,omitempty"`
+	MTU        int      `proxy:"mtu,omitempty"`
+	TunMTU     int      `proxy:"tun-mtu,omitempty"`
+	FEC        bool     `proxy:"fec,omitempty"`
+	Streams    bool     `proxy:"streams,omitempty"`
+	UDPStreams bool     `proxy:"udp-streams,omitempty"`
+	UDP        bool     `proxy:"udp,omitempty"`
+	Hop        string   `proxy:"hop,omitempty"`
+	Via        string   `proxy:"via,omitempty"`
 }
 
 func DefaultTsubasaOption(b BasicOption) TsubasaOption {
@@ -50,10 +51,11 @@ func DefaultTsubasaOption(b BasicOption) TsubasaOption {
 
 type Tsubasa struct {
 	*Base
-	option  *TsubasaOption
-	mu      sync.Mutex
-	session *tsubasaSession
-	closed  bool
+	option    *TsubasaOption
+	endpoints []string
+	mu        sync.Mutex
+	session   *tsubasaSession
+	closed    bool
 }
 
 type tsubasaSession struct {
@@ -89,13 +91,49 @@ func NewTsubasa(o TsubasaOption) (*Tsubasa, error) {
 	if o.Look != "" && (o.SNI == "" || o.Obfs != "none" || !(o.Look == "quic" && o.Transport == "udp" || o.Look == "tls" && o.Transport == "tcp")) {
 		return nil, errors.New("tsubasa: look needs matching transport, sni and no obfs")
 	}
-	if o.DialerProxy != "" || o.Via != "" {
+	if o.DialerProxy != "" {
 		return nil, errors.New("tsubasa: chaining is not supported")
 	}
-	return &Tsubasa{Base: NewBase(BaseOption{Name: o.Name, Addr: net.JoinHostPort(o.Server, strconv.Itoa(o.Port)), Type: C.Tsubasa, ProviderName: o.ProviderName, UDP: o.UDP}), option: &o}, nil
+	if o.Via != "" && (o.Transport != "udp" || o.Via == o.Password) {
+		return nil, errors.New("tsubasa: via requires UDP and a distinct relay password")
+	}
+	endpoints, err := o.endpoints()
+	if err != nil {
+		return nil, err
+	}
+	return &Tsubasa{endpoints: endpoints, Base: NewBase(BaseOption{Name: o.Name, Addr: net.JoinHostPort(o.Server, strconv.Itoa(o.Port)), Type: C.Tsubasa, ProviderName: o.ProviderName, UDP: o.UDP}), option: &o}, nil
 }
 
-func (o *TsubasaOption) config(ip netip.Addr) string {
+func (o *TsubasaOption) endpoints() ([]string, error) {
+	if len(o.Servers) == 0 {
+		return []string{net.JoinHostPort(o.Server, strconv.Itoa(o.Port))}, nil
+	}
+	var addresses []string
+	for _, server := range o.Servers {
+		host, ports, err := net.SplitHostPort(server)
+		if err != nil || host == "" {
+			return nil, errors.New("tsubasa: invalid server endpoint")
+		}
+		first, last, span := strings.Cut(ports, "-")
+		if !span {
+			last = first
+		}
+		lo, e1 := strconv.Atoi(first)
+		hi, e2 := strconv.Atoi(last)
+		if e1 != nil || e2 != nil || lo < 1 || hi > 65535 || lo > hi || hi-lo+1 > 64-len(addresses) {
+			return nil, errors.New("tsubasa: invalid port range or more than 64 endpoints")
+		}
+		for port := lo; port <= hi; port++ {
+			addresses = append(addresses, net.JoinHostPort(host, strconv.Itoa(port)))
+		}
+	}
+	if len(addresses) > 1 && o.Transport != "udp" {
+		return nil, errors.New("tsubasa: multiple endpoints require UDP")
+	}
+	return addresses, nil
+}
+
+func (o *TsubasaOption) config(servers []string) string {
 	prefix := "none"
 	if o.Obfs == "tls" {
 		prefix = "tls"
@@ -104,8 +142,9 @@ func (o *TsubasaOption) config(ip netip.Addr) string {
 	if o.Look != "" {
 		sni, lookName = "", o.SNI
 	}
-	return fmt.Sprintf(`socks-listen = "127.0.0.1:0"
-server = %q
+	return fmt.Sprintf(`%q
+socks-listen = "127.0.0.1:0"
+server = [%s]
 password = %q
 transport = %q
 tcp-sni = %q
@@ -124,7 +163,7 @@ prefix = %q
 [streams]
 tcp = %t
 udp = %t
-`, net.JoinHostPort(ip.String(), strconv.Itoa(o.Port)), o.Password, o.Transport, sni, o.Look, lookName, o.IP, o.MTU, o.TunMTU, o.Paths, o.Hop, o.FEC, o.Obfs != "none", prefix, o.Streams, o.UDPStreams)
+`, o.Via, strings.Join(servers, ","), o.Password, o.Transport, sni, o.Look, lookName, o.IP, o.MTU, o.TunMTU, o.Paths, o.Hop, o.FEC, o.Obfs != "none", prefix, o.Streams, o.UDPStreams)
 }
 
 // Android's VPN belongs to this process. A private socket pair lets the child
@@ -167,7 +206,7 @@ func protectTsubasaSockets(control *os.File) {
 // Starting a whole subscription simultaneously would exhaust Android memory.
 var tsubasaSlots = make(chan struct{}, 4)
 
-func (s *tsubasaSession) run(ctx context.Context, o *TsubasaOption) {
+func (s *tsubasaSession) run(ctx context.Context, o *TsubasaOption, endpoints []string) {
 	defer close(s.done)
 	defer func() {
 		if s.err != nil {
@@ -185,9 +224,23 @@ func (s *tsubasaSession) run(ctx context.Context, o *TsubasaOption) {
 		s.err = ctx.Err()
 		return
 	}
-	ip, err := resolver.ResolveIPWithResolver(ctx, o.Server, resolver.ProxyServerHostResolver)
-	if err != nil {
-		s.err = err
+	var servers []string
+	resolved := make(map[string]netip.Addr)
+	for _, endpoint := range endpoints {
+		host, port, _ := net.SplitHostPort(endpoint)
+		ip, ok := resolved[host]
+		if !ok {
+			var err error
+			ip, err = resolver.ResolveIPWithResolver(ctx, host, resolver.ProxyServerHostResolver)
+			if err != nil {
+				continue
+			}
+			resolved[host] = ip
+		}
+		servers = append(servers, strconv.Quote(net.JoinHostPort(ip.String(), port)))
+	}
+	if len(servers) == 0 {
+		s.err = errors.New("tsubasa: no resolvable servers")
 		return
 	}
 	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET|unix.SOCK_CLOEXEC, 0)
@@ -199,7 +252,7 @@ func (s *tsubasaSession) run(ctx context.Context, o *TsubasaOption) {
 	child := os.NewFile(uintptr(pair[1]), "child")
 	cmd := exec.CommandContext(ctx, os.Getenv("CMFA_YAMABIKO"))
 	cmd.ExtraFiles = []*os.File{child}
-	cmd.Stdin = strings.NewReader(o.config(ip))
+	cmd.Stdin = strings.NewReader(o.config(servers))
 	stdout, err := cmd.StdoutPipe()
 	if err == nil {
 		err = cmd.Start()
@@ -248,7 +301,7 @@ func (t *Tsubasa) client(ctx context.Context) (*Socks5, error) {
 	if t.session == nil {
 		life, cancel := context.WithCancel(context.Background())
 		t.session = &tsubasaSession{cancel: cancel, ready: make(chan struct{}), done: make(chan struct{})}
-		go t.session.run(life, t.option)
+		go t.session.run(life, t.option, t.endpoints)
 	}
 	s := t.session
 	t.mu.Unlock()

@@ -39,11 +39,20 @@ with tempfile.TemporaryDirectory() as temp:
             'if addr != "" {\n\t\t\tif err := validateListenAddress')
     replace("yamabiko/proxy.go", 'import (', 'import (\n "syscall"')
     replace("yamabiko/proxy.go", 'func RunProxy(',
-            'var SocketControl func(string,string,syscall.RawConn) error\n\nfunc RunProxy(')
+            'var RelayPassword string\nvar SocketControl func(string,string,syscall.RawConn) error\n\nfunc RunProxy(')
     replace("yamabiko/proxy.go", "return runSocksMode(",
             "pre.cfg.Control = SocketControl\n return runSocksMode(")
     replace("yamabiko/socksmode.go", "relay.StreamDialer(addrs[0].String(), tlsConf)",
             "relay.StreamDialerControl(addrs[0].String(), tlsConf, cfg.Control)")
+    replace("yamabiko/socksmode.go", 'client = relay.NewPacketClient(app, addrs, cfg, doc.Dur("keepalive", 15*time.Second))',
+            '''if RelayPassword == "" {
+                client = relay.NewPacketClient(app, addrs, cfg, doc.Dur("keepalive", 15*time.Second))
+            } else {
+                hop, inner := cfg, cfg
+                hop.PSK = pskFor(RelayPassword)
+                inner.MaxWire, _ = relay.CarriedSizes(cfg.MaxWire)
+                client = relay.NewCarriedClientVia(app, addrs, hop, inner, doc.Dur("keepalive", 15*time.Second))
+            }''')
     output = Path(sys.argv[1]).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     if len(sys.argv) > 2:

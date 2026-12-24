@@ -47,12 +47,22 @@ Percent-encode special characters in passwords. Treat links and exported
 profiles as credentials. Match the server's FEC, obfuscation and IP settings.
 Options include transport (udp, tcp, auto), obfs (none, tls, plain for
 obfuscation without a prefix), paths (1–16), hop (duration), mtu, tun-mtu,
-sni, look, streams and udp-streams. Single-server Android
+sni, look, streams and udp-streams. Android
 `tsubasa://import/v1/<base64url>` profiles import endpoint, password, FEC,
 obfuscation, paths, transport, IPv4 address, MTUs and hop interval. They
-use packet mode; Clash controls DNS, routes and IPv6 policy. Multi-server
-JSON, port ranges, raw fake-TCP and relay chaining (via/dialer-proxy)
-are unsupported.
+use packet mode; Clash controls DNS, routes and IPv6 policy. For UDP, the JSON `servers` array or an optional YAML `servers` list can
+specify multiple endpoints with inclusive port ranges (64 total ports max).
+The first server and port supply the YAML node's display address. For example:
+
+    servers: ["example.org:15300-15303", "backup.example.org:443"]
+
+A URL can also use `host:15300-15303`. For a Tsubasa relay, specify the first
+relay as the endpoint, use the exit password as usual, and supply a distinct
+relay password with `via` (URL query or YAML). This uses UDP and the server's
+carry listener, not Mihomo's generic dialer-proxy chaining. TCP and auto
+use one endpoint. Raw fake-TCP is rejected: [upstream's Linux socket
+implementation](https://github.com/AFK-in-RL/tsubasa/blob/d6cf4c093d4a83f612ddde01053c2f8f82f99070/internal/faketcp/raw_linux.go#L21-L53)
+requires CAP_NET_RAW and CAP_NET_ADMIN, not granted by Android VpnService.
 
 ## Integration test
 
@@ -69,3 +79,11 @@ tsubasa-tun server on 127.0.0.1:15300 with tunnel 10.9.0.1/24, FEC,
 TLS-prefix obfuscation and streams enabled. Supply the same password via
 the test environment. The test opens TCP and UDP listeners on the server's
 tunnel address and compares the echoed bytes through the Mihomo adapter.
+
+The multi-server case puts an unused port (15299) before the real server.
+To test a relay as well, set TSUBASA_TEST_VIA to a separate relay password.
+Use a second server on 127.0.0.1:15310-15312 with a separate TUN device
+(10.10.0.1/24), the same exit password, and a carry listener on
+127.0.0.1:15313 with the relay password. Run tsubasa-middle on
+127.0.0.1:15314-15316 forwarding to that listener. Enable FEC and obfs
+on both, and streams on the exit.

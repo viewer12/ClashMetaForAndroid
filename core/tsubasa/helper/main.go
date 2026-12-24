@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -43,13 +45,19 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
+	relay, body, ok := strings.Cut(string(config), "\n")
+	via, err := strconv.Unquote(relay)
+	if !ok || err != nil {
+		os.Exit(1)
+	}
+	yamabiko.RelayPassword = via
 	key, err := socks.NewKey()
 	if err != nil {
 		os.Exit(1)
 	}
 	yamabiko.SocketControl = protect
 	mobile.SetMemoryLimit(64)
-	if err := mobile.Start(string(config) + "\n[socks-keys]\nclient = " + key + "\n"); err != nil {
+	if err := mobile.Start(body + "\n[socks-keys]\nclient = " + key + "\n"); err != nil {
 		os.Exit(1)
 	}
 	fmt.Println(mobile.Listening(), key)

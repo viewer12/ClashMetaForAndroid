@@ -68,8 +68,6 @@ func fetch(url *U.URL, file string) (fetchHeader, error) {
 		reader, header, err = openUrl(ctx, url.String())
 	case "content":
 		reader, err = openContent(url.String())
-	case "tsubasa":
-		reader = io.NopCloser(strings.NewReader(url.String()))
 	default:
 		err = fmt.Errorf("unsupported scheme %s of %s", url.Scheme, url)
 	}
@@ -159,29 +157,35 @@ func FetchAndValid(
 	configPath := P.Join(path, "config.yaml")
 
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || force {
-		parsed, err := U.Parse(url)
-		if err != nil && strings.HasPrefix(strings.ToLower(url), "tsubasa:") {
-			return fmt.Errorf("invalid Tsubasa link")
+		if strings.HasPrefix(url, "tsubasa://") {
+			if strings.ContainsAny(url, "\r\n") {
+				return fmt.Errorf("invalid Tsubasa link")
+			}
+			if err := writeFile(configPath, strings.NewReader(url)); err != nil {
+				return err
+			}
+		} else {
+			parsed, err := U.Parse(url)
+			if err != nil {
+				return err
+			}
+
+			bytes, _ := json.Marshal(&Status{
+				Action:      "FetchConfiguration",
+				Args:        []string{parsed.Host},
+				Progress:    -1,
+				MaxProgress: -1,
+			})
+
+			reportStatus(string(bytes))
+
+			header, err := fetch(parsed, configPath)
+			if err != nil {
+				return err
+			}
+
+			reportSubscriptionInfo(header, reportStatus)
 		}
-		if err != nil {
-			return err
-		}
-
-		bytes, _ := json.Marshal(&Status{
-			Action:      "FetchConfiguration",
-			Args:        []string{parsed.Host},
-			Progress:    -1,
-			MaxProgress: -1,
-		})
-
-		reportStatus(string(bytes))
-
-		header, err := fetch(parsed, configPath)
-		if err != nil {
-			return err
-		}
-
-		reportSubscriptionInfo(header, reportStatus)
 	}
 
 	defer runtime.GC()
