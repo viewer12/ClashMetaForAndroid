@@ -379,7 +379,7 @@ func proxyDetailsOf(p C.Proxy) []ProxyDetail {
 			"ServerName", "Fingerprint", "ClientFingerprint", "ALPN", "UDP",
 			"UDPOverTCP", "Plugin", "Protocol", "ObfsParam",
 			"ProtocolParam", "UserName", "CongestionController", "UdpRelayMode",
-			"ReduceRtt", "Version",
+			"ReduceRtt", "Version", "Transport", "Paths", "FEC", "Streams", "UDPStreams", "Hop", "Look",
 		}
 		for _, f := range fields {
 			fv := opt.FieldByName(f)

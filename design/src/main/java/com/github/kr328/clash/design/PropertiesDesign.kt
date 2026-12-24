@@ -18,6 +18,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 class PropertiesDesign(context: Context) : Design<PropertiesDesign.Request>(context) {
+    val urlSchemes = context.getText(
+        if (BuildConfig.TSUBASA) R.string.tsubasa_url_schemes else R.string.accept_http_content
+    )
+
     sealed class Request {
         object Commit : Request()
         object BrowseFiles : Request()
@@ -111,7 +115,7 @@ class PropertiesDesign(context: Context) : Design<PropertiesDesign.Request>(cont
                 initial = profile.source,
                 title = context.getText(R.string.url),
                 hint = context.getText(R.string.profile_url),
-                error = context.getText(R.string.accept_http_content),
+                error = urlSchemes,
                 validator = ValidatorHttpUrl
             )
 

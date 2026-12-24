@@ -60,7 +60,7 @@ object Bridge {
     external fun nativeToPublicKeys(secretKeys: String): String?
     external fun nativeVerityPublicKeys(publicKeys: String): Boolean
 
-    private external fun nativeInit(home: String, versionName: String, sdkVersion: Int)
+    private external fun nativeInit(home: String, versionName: String, sdkVersion: Int, libraryDir: String)
 
     init {
         System.loadLibrary("bridge")
@@ -76,6 +76,6 @@ object Bridge {
 
         Log.d("Home = $home")
 
-        nativeInit(home, versionName, sdkVersion)
+        nativeInit(home, versionName, sdkVersion, ctx.applicationInfo.nativeLibraryDir)
     }
 }

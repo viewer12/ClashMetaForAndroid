@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"cfa/native/app"
+	"cfa/native/profile"
 
 	"github.com/metacubex/mihomo/common/yaml"
 	"github.com/metacubex/mihomo/config"
@@ -37,7 +38,7 @@ func UnmarshalAndPatch(profilePath string) (*config.RawConfig, error) {
 		return nil, err
 	}
 
-	rawConfig, err := config.UnmarshalRawConfig(configData)
+	rawConfig, err := profile.Parse(configData)
 	if err != nil {
 		return nil, err
 	}

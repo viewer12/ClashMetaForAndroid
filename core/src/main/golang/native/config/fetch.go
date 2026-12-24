@@ -157,26 +157,35 @@ func FetchAndValid(
 	configPath := P.Join(path, "config.yaml")
 
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || force {
-		url, err := U.Parse(url)
-		if err != nil {
-			return err
+		if strings.HasPrefix(url, "tsubasa://") {
+			if strings.ContainsAny(url, "\r\n") {
+				return fmt.Errorf("invalid Tsubasa link")
+			}
+			if err := writeFile(configPath, strings.NewReader(url)); err != nil {
+				return err
+			}
+		} else {
+			parsed, err := U.Parse(url)
+			if err != nil {
+				return err
+			}
+
+			bytes, _ := json.Marshal(&Status{
+				Action:      "FetchConfiguration",
+				Args:        []string{parsed.Host},
+				Progress:    -1,
+				MaxProgress: -1,
+			})
+
+			reportStatus(string(bytes))
+
+			header, err := fetch(parsed, configPath)
+			if err != nil {
+				return err
+			}
+
+			reportSubscriptionInfo(header, reportStatus)
 		}
-
-		bytes, _ := json.Marshal(&Status{
-			Action:      "FetchConfiguration",
-			Args:        []string{url.Host},
-			Progress:    -1,
-			MaxProgress: -1,
-		})
-
-		reportStatus(string(bytes))
-
-		header, err := fetch(url, configPath)
-		if err != nil {
-			return err
-		}
-
-		reportSubscriptionInfo(header, reportStatus)
 	}
 
 	defer runtime.GC()

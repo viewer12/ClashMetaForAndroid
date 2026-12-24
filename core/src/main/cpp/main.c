@@ -14,14 +14,16 @@
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeInit(JNIEnv *env, jobject thiz,
                                                           jstring home,
-                                                          jstring version_name, jint sdk_version) {
+                                                          jstring version_name, jint sdk_version,
+                                                          jstring library_dir) {
     TRACE_METHOD();
 
     scoped_string _home = get_string(home);
     scoped_string _version_name = get_string(version_name);
     char* _git_version = make_String(GIT_VERSION);
 
-    coreInit(_home, _version_name, _git_version, sdk_version);
+    scoped_string _library_dir = get_string(library_dir);
+    coreInit(_home, _version_name, _git_version, sdk_version, _library_dir);
 }
 
 JNIEXPORT void JNICALL
