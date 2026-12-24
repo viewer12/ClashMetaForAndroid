@@ -42,6 +42,9 @@ with tempfile.TemporaryDirectory() as temp:
             'var RelayPassword string\nvar SocketControl func(string,string,syscall.RawConn) error\n\nfunc RunProxy(')
     replace("yamabiko/proxy.go", "return runSocksMode(",
             "pre.cfg.Control = SocketControl\n return runSocksMode(")
+    # Leave room for the TCP handshake within Mihomo's five-second dial budget.
+    replace("yamabiko/socksmode.go", "case <-time.After(8 * time.Second):",
+            "case <-time.After(2 * time.Second):")
     replace("yamabiko/socksmode.go", "relay.StreamDialer(addrs[0].String(), tlsConf)",
             "relay.StreamDialerControl(addrs[0].String(), tlsConf, cfg.Control)")
     replace("yamabiko/socksmode.go", 'client = relay.NewPacketClient(app, addrs, cfg, doc.Dur("keepalive", 15*time.Second))',

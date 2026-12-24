@@ -13,7 +13,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/config"
@@ -110,6 +109,13 @@ func TestTsubasaInterop(t *testing.T) {
 		}
 		testEcho(t, "10.9.0.1", raw.Proxy[0])
 	})
+	if os.Getenv("TSUBASA_TEST_TCP") != "" {
+		for _, transport := range []string{"tcp", "auto"} {
+			t.Run(transport, func(t *testing.T) {
+				testEcho(t, "10.11.0.1", map[string]any{"name": "local", "type": "tsubasa", "server": "127.0.0.1", "port": 15320, "password": password, "transport": transport, "ip": "10.11.0.2/24", "obfs": "tls"})
+			})
+		}
+	}
 	if via := os.Getenv("TSUBASA_TEST_VIA"); via != "" {
 		t.Run("relay", func(t *testing.T) {
 			raw, err := Parse([]byte("tsubasa://" + url.User(password).String() + "@127.0.0.1:15314-15316?obfs=tls&paths=2&ip=10.10.0.2%2F24&via=" + url.QueryEscape(via)))
@@ -152,7 +158,7 @@ func testEcho(t *testing.T, host string, node map[string]any) {
 		t.Fatal(err)
 	}
 	defer p.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), C.DefaultTCPTimeout)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
 	c, err := p.DialContext(ctx, &C.Metadata{NetWork: C.TCP, DstIP: addr, DstPort: uint16(ln.Addr().(*net.TCPAddr).Port)})

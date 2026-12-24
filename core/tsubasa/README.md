@@ -81,6 +81,11 @@ the test environment. The test opens TCP and UDP listeners on the server's
 tunnel address and compares the echoed bytes through the Mihomo adapter.
 
 The multi-server case puts an unused port (15299) before the real server.
+Set TSUBASA_TEST_TCP=1 to check TCP and automatic UDP-to-TCP fallback.
+Run an additional server on 10.11.0.1/24 with TCP on 127.0.0.1:15320
+and UDP on 127.0.0.1:15319, keeping UDP port 15320 unused. Auto mode
+tries UDP for two seconds to leave time for TCP within Mihomo's dial timeout.
+
 To test a relay as well, set TSUBASA_TEST_VIA to a separate relay password.
 Use a second server on 127.0.0.1:15310-15312 with a separate TUN device
 (10.10.0.1/24), the same exit password, and a carry listener on
