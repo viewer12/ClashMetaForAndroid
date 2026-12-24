@@ -10,6 +10,8 @@ plugins {
 }
 
 val golangSource = file("src/main/golang/native")
+val tsubasa = providers.gradleProperty("tsubasa").orNull.toBoolean()
+val goRoot = if (tsubasa) file("build/tsubasa/golang") else file("src/foss/golang")
 val agentOnlyBuild = providers.gradleProperty("agentArm64Only")
     .map(String::toBoolean)
     .orElse(false)
@@ -18,15 +20,15 @@ golang {
     sourceSets {
         create("alpha") {
             tags.set(listOf("foss","with_gvisor","cmfa"))
-            srcDir.set(file("src/foss/golang"))
+            srcDir.set(goRoot)
         }
         create("meta") {
             tags.set(listOf("foss","with_gvisor","cmfa"))
-            srcDir.set(file("src/foss/golang"))
+            srcDir.set(goRoot)
         }
         create("agent") {
             tags.set(listOf("foss", "with_gvisor", "cmfa"))
-            srcDir.set(file("src/foss/golang"))
+            srcDir.set(goRoot)
         }
         all {
             fileName.set("libclash.so")
@@ -61,6 +63,35 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.kotlin.coroutine)
     implementation(libs.kotlin.serialization.json)
+}
+
+if (tsubasa) {
+    android.sourceSets.getByName("main") {
+        jniLibs.srcDir("build/tsubasa/jni")
+        assets.srcDir("build/tsubasa/assets")
+    }
+    val prepareTsubasa by tasks.registering(Exec::class) {
+        inputs.dir("src/foss/golang")
+        inputs.dir("tsubasa")
+        outputs.dir(goRoot)
+        outputs.dir("build/tsubasa/assets")
+        commandLine("python3", "tsubasa/prepare.py")
+    }
+    tasks.withType<GolangBuildTask>().configureEach { dependsOn(prepareTsubasa) }
+    tasks.named("preBuild") { dependsOn(prepareTsubasa) }
+    val injectedAbi = providers.gradleProperty("android.injected.build.abi").orNull
+    mapOf("arm64-v8a" to ("arm64" to "aarch64"), "x86_64" to ("amd64" to "x86_64")).forEach { (abi, arch) ->
+        if (agentOnlyBuild.get() && abi != "arm64-v8a") return@forEach
+        if (injectedAbi != null && abi !in injectedAbi.split(",")) return@forEach
+        val helper = tasks.register<Exec>("buildYamabiko${arch.first}") {
+            val output = file("build/tsubasa/jni/$abi/libyamabiko.so")
+            inputs.dir("tsubasa/helper")
+            outputs.file(output)
+            val compiler = android.ndkDirectory.resolve("toolchains/llvm/prebuilt/linux-x86_64/bin/${arch.second}-linux-android24-clang")
+            commandLine("python3", "tsubasa/helper/build.py", output, arch.first, compiler)
+        }
+        tasks.named("preBuild") { dependsOn(helper) }
+    }
 }
 
 afterEvaluate {

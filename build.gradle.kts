@@ -30,8 +30,11 @@ subprojects {
     }
 
     val isApp = name == "app"
+    val tsubasa = providers.gradleProperty("tsubasa").orNull.toBoolean()
     val targetAbis = if (providers.gradleProperty("agentArm64Only").orNull.toBoolean()) {
         listOf("arm64-v8a")
+    } else if (tsubasa) {
+        listOf("arm64-v8a", "x86_64")
     } else {
         listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     }
@@ -107,7 +110,8 @@ subprojects {
                 else "com.github.kr328.clash.$name"
             }
 
-            minSdk = 21
+            minSdk = if (tsubasa) 24 else 21
+            buildConfigField("boolean", "TSUBASA", tsubasa.toString())
             targetSdk = 35
 
             versionName = "2.11.32"
@@ -139,6 +143,7 @@ subprojects {
 
         if (isApp) {
             packagingOptions {
+                if (tsubasa) jniLibs.useLegacyPackaging = true
                 resources {
                     excludes.add("DebugProbesKt.bin")
                 }

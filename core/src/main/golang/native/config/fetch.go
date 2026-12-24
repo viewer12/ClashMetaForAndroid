@@ -68,6 +68,8 @@ func fetch(url *U.URL, file string) (fetchHeader, error) {
 		reader, header, err = openUrl(ctx, url.String())
 	case "content":
 		reader, err = openContent(url.String())
+	case "tsubasa":
+		reader = io.NopCloser(strings.NewReader(url.String()))
 	default:
 		err = fmt.Errorf("unsupported scheme %s of %s", url.Scheme, url)
 	}
@@ -157,21 +159,24 @@ func FetchAndValid(
 	configPath := P.Join(path, "config.yaml")
 
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || force {
-		url, err := U.Parse(url)
+		parsed, err := U.Parse(url)
+		if err != nil && strings.HasPrefix(strings.ToLower(url), "tsubasa:") {
+			return fmt.Errorf("invalid Tsubasa link")
+		}
 		if err != nil {
 			return err
 		}
 
 		bytes, _ := json.Marshal(&Status{
 			Action:      "FetchConfiguration",
-			Args:        []string{url.Host},
+			Args:        []string{parsed.Host},
 			Progress:    -1,
 			MaxProgress: -1,
 		})
 
 		reportStatus(string(bytes))
 
-		header, err := fetch(url, configPath)
+		header, err := fetch(parsed, configPath)
 		if err != nil {
 			return err
 		}
