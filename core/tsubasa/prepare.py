@@ -11,12 +11,16 @@ shutil.copytree(source, dest, ignore=shutil.ignore_patterns(".git"))
 shutil.copytree(root / "assets", dest.parent / "assets", dirs_exist_ok=True)
 
 
-def insert(file, before, extra):
+def replace(file, before, after):
     path = dest / "clash" / file
     text = path.read_text()
     if text.count(before) != 1:
         raise RuntimeError("Check Mihomo integration in " + file)
-    path.write_text(text.replace(before, extra + before))
+    path.write_text(text.replace(before, after))
+
+
+def insert(file, before, extra):
+    replace(file, before, extra + before)
 
 
 mod = dest / "go.mod"
@@ -34,6 +38,23 @@ insert("common/convert/converter.go", '\t\tcase "hysteria":', """\t\tcase "tsuba
                 proxies = append(proxies, node)
             }
 """)
+insert("tunnel/tunnel.go", "func handleTCPConn(connCtx C.ConnContext) {", """
+// A cold Tsubasa dial starts a helper and may need to fail over before SOCKS is ready.
+func tsubasaDialTimeout(proxy C.Proxy, metadata *C.Metadata, fallback time.Duration) time.Duration {
+    for p := proxy; p != nil; p = p.Unwrap(metadata, false) {
+        if p.Type() == C.Tsubasa && fallback < 20*time.Second {
+            return 20*time.Second
+        }
+    }
+    return fallback
+}
+
+""")
+for network in ("TCP", "UDP"):
+    timeout = f"C.Default{network}Timeout"
+    replace("tunnel/tunnel.go", f"context.WithTimeout(context.Background(), {timeout})",
+            f"context.WithTimeout(context.Background(), tsubasaDialTimeout(proxy, dialMetadata, {timeout}))")
+
 for path in (root / "adapter").glob("*.go"):
     package = "common/convert" if path.name.startswith("convert") else "adapter/outbound"
     shutil.copy(path, dest / "clash" / package / path.name)

@@ -85,6 +85,8 @@ Set TSUBASA_TEST_TCP=1 to check TCP and automatic UDP-to-TCP fallback.
 Run an additional server on 10.11.0.1/24 with TCP on 127.0.0.1:15320
 and UDP on 127.0.0.1:15319, keeping UDP port 15320 unused. Auto mode
 tries UDP for two seconds to leave time for TCP within Mihomo's dial timeout.
+On Android the tunnel allows at least 20 seconds for a Tsubasa dial, including
+helper startup and endpoint failover. Other outbound types keep their defaults.
 
 To test a relay as well, set TSUBASA_TEST_VIA to a separate relay password.
 Use a second server on 127.0.0.1:15310-15312 with a separate TUN device
