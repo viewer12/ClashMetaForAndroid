@@ -54,7 +54,7 @@ object AgentExecutableTools {
         tool("network_info", "Read active Android network, transports, DNS servers, routes, metering, and validation state.", READ_ONLY),
         tool("logs_recent", "Read the tail of the newest saved mihomo log capture for diagnosis. Returns unavailable when no capture has been recorded.", READ_ONLY),
         tool("app_exit_history", "Read Android's system process-exit history for the VPN process, including low-memory kills, Java/native crashes, ANRs, user stops, and signals. Android 11 or newer.", READ_ONLY),
-        tool("runtime_status", "Read VPN state, active profile, tunnel mode, traffic totals, proxy groups, and providers.", READ_ONLY),
+        tool("runtime_status", "Read the running core revision, verified protocol capabilities when known, VPN state, active profile, tunnel mode, traffic totals, proxy groups, and providers. Use for protocol version questions.", READ_ONLY),
         tool("runtime_set_mode", "Set the current session tunnel mode (rule, global, direct, or script).", MEDIUM,
             string("mode", "One of: rule, global, direct, script.")),
         tool("runtime_start", "Start the Android VPN. May require the system VPN consent dialog.", HIGH),

@@ -39,6 +39,38 @@ func TestTsubasaRawConfig(t *testing.T) {
 	}
 }
 
+func TestTsubasaWithSnellV6(t *testing.T) {
+	raw, err := Parse([]byte(`proxies:
+  - {name: Home, type: tsubasa, server: example.org, port: 15300, password: test}
+  - {name: Work, type: snell, server: example.org, port: 443, version: 6, psk: test-placeholder, udp: true}
+rules:
+  - MATCH,Work
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.ParseRawConfig(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, kind := range map[string]C.AdapterType{"Home": C.Tsubasa, "Work": C.Snell} {
+		if p := cfg.Proxies[name]; p == nil || p.Type() != kind {
+			t.Fatalf("missing or incorrect proxy: %s", name)
+		}
+	}
+}
+
+func TestSnellV6Interop(t *testing.T) {
+	psk := os.Getenv("SNELL_V6_TEST_PSK")
+	if psk == "" {
+		t.Skip("requires a local snell-server v6 on 127.0.0.1:15906")
+	}
+	testEcho(t, "127.0.0.1", map[string]any{
+		"name": "local", "type": "snell", "server": "127.0.0.1", "port": 15906,
+		"version": 6, "psk": psk, "udp": true,
+	})
+}
+
 func TestAndroidTsubasaImport(t *testing.T) {
 	data := []byte(`{"v":1,"name":"Android","servers":["example.com:15300-15303","example.org:15300"],"password":"test","obfs":true,"obfsPrefix":"none","fec":true,"paths":4,"wireMtu":1452,"tunMtu":1380,"tunAddr":"10.9.0.2/24"}`)
 	cfg, err := Parse([]byte("tsubasa://import/v1/" + base64.RawURLEncoding.EncodeToString(data)))

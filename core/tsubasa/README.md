@@ -94,3 +94,8 @@ Use a second server on 127.0.0.1:15310-15312 with a separate TUN device
 127.0.0.1:15313 with the relay password. Run tsubasa-middle on
 127.0.0.1:15314-15316 forwarding to that listener. Enable FEC and obfs
 on both, and streams on the exit.
+
+The same suite parses a mixed Snell v6 and Tsubasa profile. For the
+optional Snell TCP/UDP echo test, run snell-server v6 in default mode on
+127.0.0.1:15906 and supply its PSK via SNELL_V6_TEST_PSK. The pinned core
+supports plain v6 without the optional userkey extension.
