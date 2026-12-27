@@ -1,0 +1,5 @@
+The standalone Yamabiko proxy and Tsubasa are licensed separately under
+PolyForm Noncommercial 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0/
+Required Notice: Copyright 2026 AFK-in-RL (https://github.com/AFK-in-RL)
+https://github.com/AFK-in-RL/yamabiko
+https://github.com/AFK-in-RL/tsubasa

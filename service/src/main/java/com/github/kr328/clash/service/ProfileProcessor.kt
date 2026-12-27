@@ -210,8 +210,9 @@ object ProfileProcessor {
 
             source.isEmpty() && type != Profile.Type.File -> throw IllegalArgumentException("Invalid url")
 
-            source.isNotEmpty() && scheme != "https" && scheme != "http" && scheme != "content" -> throw IllegalArgumentException(
-                "Unsupported url $source"
+            source.isNotEmpty() && scheme !in setOf("https", "http", "content") &&
+                !(BuildConfig.TSUBASA && scheme == "tsubasa") -> throw IllegalArgumentException(
+                "Unsupported url scheme"
             )
 
             interval != 0L && TimeUnit.MILLISECONDS.toMinutes(interval) < 15 -> throw IllegalArgumentException("Invalid interval")

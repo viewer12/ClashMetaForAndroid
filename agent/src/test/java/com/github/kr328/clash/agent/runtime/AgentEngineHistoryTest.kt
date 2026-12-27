@@ -14,6 +14,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -63,6 +64,15 @@ class AgentEngineHistoryTest {
 
         assertTrue(sent.contains("profile_read_config succeeded"), sent)
         assertTrue(sent.contains("profile_replace_config FAILED"), sent)
+    }
+
+    @Test
+    fun snellCapabilityUsesRuntimeEvenWithOldChatAnswer() = runBlocking {
+        val sent = capturePrompt(assistant("Snell versions 1 to 5 only.", emptyList()))
+        assertTrue(sent.contains("call the read-only runtime_status tool"), sent)
+        assertTrue(sent.contains("runtime_status.core_capabilities.snell"), sent)
+        assertTrue(sent.contains("plain Snell version: 6 is supported"), sent)
+        assertFalse(sent.contains("accepts version 1..5 in config"), sent)
     }
 
     /** Runs one turn against a stub server and returns the request body it saw. */

@@ -8,6 +8,8 @@ package main
 import "C"
 
 import (
+	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 
@@ -23,7 +25,8 @@ func main() {
 }
 
 //export coreInit
-func coreInit(home, versionName, gitVersion C.c_string, sdkVersion C.int) {
+func coreInit(home, versionName, gitVersion C.c_string, sdkVersion C.int, libraryDir C.c_string) {
+	os.Setenv("CMFA_YAMABIKO", filepath.Join(C.GoString(libraryDir), "libyamabiko.so"))
 	h := C.GoString(home)
 	v := C.GoString(versionName)
 	g := C.GoString(gitVersion)

@@ -73,7 +73,7 @@
                     android:onClick="@{() -> self.inputUrl()}"
                     app:enabled="@{profile.type != Type.File}"
                     app:icon="@drawable/ic_outline_inbox"
-                    app:placeholder="@string/accept_http_content"
+                    app:placeholder="@{self.urlSchemes}"
                     app:text="@{profile.source}"
                     app:title="@string/url" />
 
